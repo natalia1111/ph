@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Виртуальная лаборатория: кислотность продуктов</title>
+<style>
+  /* ===== Общие стили ===== */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    color: #23313f;
+    background: linear-gradient(#e9f1f6 0%, #dfe9ef 55%, #c99a6b 55%, #b7845a 100%);
+    min-height: 100vh;
+  }
+  header {
+    background: #2f4b63; color: #fff; padding: 10px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button {
+    font: inherit; font-size: 14px; border: none; border-radius: 8px; padding: 7px 12px;
+    cursor: pointer; background: #fff; color: #2f4b63;
+  }
+  button:hover { background: #e3eef7; }
+  button.primary { background: #3b82c4; color: #fff; }
+  button.primary:hover { background: #2f6ea8; }
+  label.toggle { font-size: 14px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  main { max-width: 1150px; margin: 0 auto; padding: 14px 16px 30px; }
+
+  /* ===== Полка с инструментами ===== */
+  .shelf {
+    display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;
+    background: #8a6040; border-radius: 6px; padding: 12px; box-shadow: 0 6px 0 #6a4630;
+    margin-bottom: 22px;
+  }
+  .tool {
+    width: 150px; background: rgba(255,255,255,.92); border-radius: 10px; padding: 8px;
+    text-align: center; cursor: grab; user-select: none; touch-action: none;
+    border: 3px solid transparent; transition: border-color .2s, transform .2s;
+  }
+  .tool:hover { transform: translateY(-2px); }
+  .tool.active { border-color: #3b82c4; box-shadow: 0 0 0 3px rgba(59,130,196,.3); }
+  .tool .name { font-size: 13px; font-weight: 600; margin-top: 4px; }
+  .tool .sub { font-size: 11px; color: #5b6b78; }
+  .icon { height: 62px; display: flex; align-items: flex-end; justify-content: center; }
+
+  /* Колба с капустным индикатором */
+  .flask {
+    width: 46px; height: 58px; position: relative;
+  }
+  .flask .neck { position: absolute; left: 17px; top: 0; width: 12px; height: 22px; border: 2px solid #9fb3c2; border-bottom: none; background: rgba(255,255,255,.5); }
+  .flask .body {
+    position: absolute; bottom: 0; left: 0; width: 46px; height: 38px; border: 2px solid #9fb3c2;
+    border-radius: 50% 50% 12px 12px; overflow: hidden; background: rgba(255,255,255,.4);
+  }
+  .flask .body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: #6a2c8e; }
+  .pipette-mini { position: absolute; left: 21px; top: -8px; width: 4px; height: 40px; background: #cfd8de; border-radius: 2px; }
+  .pipette-mini::before { content: ""; position: absolute; top: -6px; left: -3px; width: 10px; height: 10px; background: #e0457b; border-radius: 50% 50% 3px 3px; }
+
+  /* Баночка с полосками */
+  .jar {
+    width: 50px; height: 56px; border: 2px solid #9fb3c2; border-radius: 6px 6px 10px 10px;
+    background: rgba(255,255,255,.5); position: relative; overflow: hidden;
+  }
+  .jar .lid { position: absolute; top: 0; left: 0; right: 0; height: 8px; }
+  .jar i { position: absolute; bottom: 4px; width: 6px; height: 40px; border-radius: 1px; }
+
+  /* Карточка шкалы */
+  .scale-mini { display: flex; width: 120px; height: 22px; border-radius: 4px; overflow: hidden; margin-bottom: 18px; }
+  .scale-mini span { flex: 1; }
+
+  /* ===== Стол со стаканами ===== */
+  .bench { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  @media (max-width: 820px) { .bench { grid-template-columns: repeat(3, 1fr); row-gap: 26px; } }
+  .beaker-wrap { display: flex; flex-direction: column; align-items: center; }
+  .beaker {
+    position: relative; width: 100px; height: 140px; margin-top: 110px; cursor: pointer;
+    border: 3px solid #a9bccb; border-top: none; border-radius: 0 0 16px 16px;
+    background: rgba(255,255,255,.35);
+    box-shadow: inset 8px 0 10px rgba(255,255,255,.6);
+    transition: box-shadow .2s;
+  }
+  .beaker::before {  /* носик/ободок стакана */
+    content: ""; position: absolute; top: -3px; left: -8px; right: -8px; height: 5px;
+    background: #a9bccb; border-radius: 3px;
+  }
+  .beaker::after {  /* блик на стекле */
+    content: ""; position: absolute; top: 10px; left: 10px; width: 8px; height: 100px;
+    background: rgba(255,255,255,.55); border-radius: 6px; z-index: 3; pointer-events: none;
+  }
+  .beaker.hover, .beaker.target { box-shadow: 0 0 0 4px rgba(59,130,196,.45), inset 8px 0 10px rgba(255,255,255,.6); }
+  .liquid {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 60%;
+    border-radius: 0 0 13px 13px; transition: background-color 2.5s ease;
+    overflow: hidden;
+  }
+  .liquid::before { /* мениск */
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: rgba(255,255,255,.45);
+  }
+  .liquid.outline { box-shadow: inset 0 0 0 1px rgba(150,170,180,.5); }
+  .beaker-label { margin-top: 8px; font-size: 13px; font-weight: 600; text-align: center; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .beaker-state { font-size: 11px; color: #fff; text-align: center; min-height: 15px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .petri {
+    margin-top: 6px; width: 96px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,.65); border: 2px solid #c9d6df;
+    display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px;
+  }
+  .mini-strip { width: 6px; height: 26px; background: #f7f3ea; border-radius: 1px; position: relative; transform: rotate(-12deg); }
+  .mini-strip b { position: absolute; bottom: 0; left: 0; right: 0; height: 9px; }
+
+  /* Полоска при погружении */
+  .strip {
+    position: absolute; left: 50%; top: -105px; width: 12px; height: 95px; margin-left: -6px;
+    background: #f7f3ea; border: 1px solid #d8d1c2; z-index: 2;
+    transition: transform .6s ease;
+  }
+  .strip.down { transform: translateY(115px); }
+  .strip .tip { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; transition: background-color 1.4s ease; }
+
+  /* Пипетка и капли */
+  .pipette {
+    position: absolute; left: 50%; top: -100px; width: 10px; height: 80px; margin-left: -5px; z-index: 2;
+    background: linear-gradient(#e0457b 0 16px, rgba(220,230,236,.9) 16px);
+    border-radius: 5px 5px 2px 2px;
+  }
+  .drop {
+    position: absolute; left: 50%; top: -20px; width: 9px; height: 12px; margin-left: -4px;
+    background: #6a2c8e; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; z-index: 2;
+    animation: fall .55s ease-in forwards;
+  }
+  @keyframes fall { to { transform: translateY(78px); opacity: .3; } }
+  .bubble {
+    position: absolute; bottom: 4px; width: 7px; height: 7px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.8); animation: rise 1.6s ease-out forwards;
+  }
+  @keyframes rise { to { transform: translateY(-70px); opacity: 0; } }
+  .swirl { animation: swirl 2.4s ease-in-out; }
+  @keyframes swirl { 25% { transform: skewX(3deg); } 50% { transform: skewX(-3deg); } 75% { transform: skewX(2deg); } }
+
+  /* Призрак при перетаскивании */
+  #ghost {
+    position: fixed; pointer-events: none; z-index: 100; display: none;
+    transform: translate(-50%, -50%); font-size: 13px; background: #fff; padding: 5px 9px;
+    border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.25); font-weight: 600;
+  }
+
+  /* Счётчики */
+  .counters { text-align: center; font-size: 13px; color: #fff; margin: 18px 0 10px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+
+  /* ===== Журнал ===== */
+  .journal { background: #fffdf6; border-radius: 10px; padding: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+  .journal h2 { margin: 0 0 8px; font-size: 17px; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 760px; }
+  th, td { border: 1px solid #d9d2bf; padding: 6px; text-align: left; vertical-align: middle; }
+  th { background: #f1ead6; }
+  td.ok { color: #1d7a37; font-weight: 600; }
+  .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #aaa; vertical-align: middle; margin-right: 5px; }
+
+  /* ===== Всплывающие окна ===== */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(20,30,40,.55); display: none;
+    align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; padding: 18px; max-width: 680px; width: 100%;
+    max-height: 90vh; overflow: auto; position: relative;
+  }
+  .modal h2 { margin-top: 0; font-size: 19px; }
+  .close { position: absolute; top: 10px; right: 10px; padding: 4px 10px; background: #eef2f5; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button { background: #eef2f5; }
+  .tabs button.on { background: #3b82c4; color: #fff; }
+  .scale { display: grid; grid-template-columns: repeat(14, 1fr); gap: 2px; }
+  .cell {
+    height: 64px; border-radius: 4px; display: flex; align-items: flex-end; justify-content: center;
+    color: #fff; font-weight: 700; padding-bottom: 4px; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    font-size: 14px;
+  }
+  .scale.pick .cell { cursor: pointer; }
+  .scale.pick .cell:hover { outline: 3px solid #23313f; }
+  .scale-notes { display: grid; grid-template-columns: 6fr 1fr 7fr; text-align: center; font-size: 12px; margin-top: 4px; color: #5b6b78; }
+  .pick-info { display: flex; align-items: center; gap: 10px; background: #eef6fd; padding: 8px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+  .pick-strip { width: 16px; height: 50px; background: #f7f3ea; border: 1px solid #ccc; position: relative; flex: none; }
+  .pick-strip b { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; }
+  .legend { font-size: 13px; margin-top: 10px; line-height: 1.5; }
+  .palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .palette button { height: 64px; color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.6); font-size: 13px; }
+  .palette button:hover { outline: 3px solid #23313f; background-image: none; }
+  ol li, ul li { margin-bottom: 5px; }
+
+  /* Уведомление */
+  #toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 200;
+    background: #23313f; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px;
+    max-width: 92vw; opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center;
+  }
+  #toast.show { opacity: 1; }
+  .hint-line { text-align: center; color: #23313f; font-size: 13px; margin: -12px 0 6px; min-height: 18px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔬 Виртуальная лаборатория: кислотность продуктов</h1>
+  <div class="controls">
+    <label class="toggle" title="Перед смешиванием нужно угадать цвет"><input type="checkbox" id="checkSelf"> Проверь себя</label>
+    <button id="btnHint">Подсказка</button>
+    <button id="btnConclusion">Вывод</button>
+    <button id="btnDownload">Скачать журнал</button>
+    <button id="btnReset" class="primary">Сбросить опыт</button>
+  </div>
+</header>
+
+<main>
+  <!-- Полка с инструментами -->
+  <div class="shelf">
+    <div class="tool" data-tool="litmus" title="Лакмусовая бумага: показывает, кислая, нейтральная или щелочная среда">
+      <div class="icon"><div class="jar"><div class="lid" style="background:#c0392b"></div>
+        <i style="left:10px;background:#c6a6d8"></i><i style="left:21px;background:#c6a6d8"></i><i style="left:32px;background:#c6a6d8"></i></div></div>
+      <div class="name">Лакмусовая бумага</div>
+      <div class="sub">для исходных растворов</div>
+    </div>
+    <div class="tool" data-tool="universal" title="Универсальная индикаторная бумага: по цвету и шкале определяем число pH">
+      <div class="icon"><div class="jar"><div class="lid" style="background:#2e86c1"></div>
+        <i style="left:10px;background:#f2d53c"></i><i style="left:21px;background:#f2d53c"></i><i style="left:32px;background:#f2d53c"></i></div></div>
+      <div class="name">Универсальная бумага</div>
+      <div class="sub">pH до и после смешивания</div>
+    </div>
+    <div class="tool" data-tool="pipette" title="Сок краснокочанной капусты — природный индикатор (содержит антоцианы)">
+      <div class="icon"><div class="flask"><div class="neck"></div><div class="body"></div><div class="pipette-mini"></div></div></div>
+      <div class="name">Сок краснокочанной капусты</div>
+      <div class="sub">индикатор + пипетка</div>
+    </div>
+    <div class="tool" id="scaleCard" data-tool="scale" title="Нажмите, чтобы открыть шкалу pH">
+      <div class="icon"><div class="scale-mini" id="scaleMini"></div></div>
+      <div class="name">Шкала pH</div>
+      <div class="sub">нажмите, чтобы открыть</div>
+    </div>
+  </div>
+
+  <div class="hint-line" id="hintLine">Перетащите инструмент на стакан или нажмите на инструмент, а потом на стакан.</div>
+
+  <!-- Стол со стаканами -->
+  <div class="bench" id="bench"></div>
+
+  <div class="counters" id="counters"></div>
+
+  <!-- Журнал -->
+  <section class="journal">
+    <h2>📒 Лабораторный журнал</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Раствор</th><th>Цвет до опыта</th><th>Цвет лакмуса</th><th>pH до (универс. бумага)</th>
+            <th>Цвет после капустного индикатора</th><th>pH после</th><th>Среда</th>
+          </tr>
+        </thead>
+        <tbody id="journalBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="ghost"></div>
+<div id="toast"></div>
+
+<!-- Окно: техника безопасности -->
+<div class="modal-bg show" id="safetyModal">
+  <div class="modal">
+    <h2>⚠️ Техника безопасности</h2>
+    <ul>
+      <li>Не пробуй реактивы на вкус, даже если это продукты.</li>
+      <li>Работай в перчатках и защитных очках.</li>
+      <li>Для каждого раствора бери новую индикаторную полоску.</li>
+      <li>Использованные полоски клади в чашку Петри, а не на стол.</li>
+    </ul>
+    <button class="primary" onclick="closeModal('safetyModal')">Понятно, начать</button>
+  </div>
+</div>
+
+<!-- Окно: шкала pH -->
+<div class="modal-bg" id="scaleModal">
+  <div class="modal">
+    <button class="close" onclick="closeScale()">✕</button>
+    <h2>Шкала pH</h2>
+    <div class="pick-info" id="pickInfo" style="display:none">
+      <div class="pick-strip"><b id="pickTip"></b></div>
+      <div id="pickText"></div>
+    </div>
+    <div class="tabs">
+      <button id="tabUni" class="on" onclick="showTab('uni')">Универсальная бумага</button>
+      <button id="tabCab" onclick="showTab('cab')">Капустный индикатор</button>
+    </div>
+    <div class="scale" id="scaleGrid"></div>
+    <div class="scale-notes"><span>кислая среда (1–6)</span><span>нейтр. (7)</span><span>щелочная среда (8–14)</span></div>
+    <div class="legend" id="scaleLegend"></div>
+  </div>
+</div>
+
+<!-- Окно: прогноз цвета (режим «Проверь себя») -->
+<div class="modal-bg" id="guessModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('guessModal')">✕</button>
+    <h2>Проверь себя</h2>
+    <p id="guessText">Какого цвета станет раствор после добавления сока краснокочанной капусты?</p>
+    <div class="palette" id="palette"></div>
+  </div>
+</div>
+
+<!-- Окно: подсказка / вывод -->
+<div class="modal-bg" id="infoModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('infoModal')">✕</button>
+    <div id="infoContent"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   ДАННЫЕ ЛАБОРАТОРИИ (меняйте значения здесь)
+   ========================================================= */
+const SOLUTIONS = [
+  { name: 'Лимонный сок',   colorName: 'жёлтый',              color: 'rgba(245,224,74,0.92)',  ph: 2.2, litmus: 'red',
+    after: { colorName: 'ярко-красный / красно-розовый', color: 'rgba(216,27,60,0.9)',  ph: 2.3 } },
+  { name: 'Яблочный сок',   colorName: 'светло-оранжевый',    color: 'rgba(247,194,122,0.92)', ph: 3.6, litmus: 'red',
+    after: { colorName: 'розовый / малиново-розовый',    color: 'rgba(224,90,154,0.9)', ph: 3.7 } },
+  { name: 'Уксус',          colorName: 'бесцветный',          color: 'rgba(236,243,246,0.35)', ph: 2.6, litmus: 'red',
+    after: { colorName: 'красный / ярко-розовый',         color: 'rgba(224,36,94,0.85)', ph: 2.7 } },
+  { name: 'Молоко',         colorName: 'белый',               color: 'rgba(255,255,255,1)',    ph: 6.7, litmus: 'violet',
+    after: { colorName: 'светло-сиреневый / лавандовый', color: 'rgba(185,162,214,1)',  ph: 6.7 } },
+  { name: 'Вода',           colorName: 'светло-голубой',      color: 'rgba(205,233,247,0.85)', ph: 7.0, litmus: 'violet',
+    after: { colorName: 'фиолетовый',                    color: 'rgba(123,79,168,0.85)', ph: 7.0 } },
+  { name: 'Раствор соды',   colorName: 'светло-белый, почти прозрачный', color: 'rgba(242,244,242,0.6)', ph: 8.5, litmus: 'blue',
+    after: { colorName: 'синий / сине-зелёный',          color: 'rgba(42,140,156,0.88)', ph: 8.4 } }
+];
+
+// Лакмус: цвет бумаги до опыта и после
+const LITMUS_BASE = '#c6a6d8';
+const LITMUS = {
+  red:    { color: '#d9363e', name: 'красный',    env: 'кислая' },
+  violet: { color: '#8e5fa8', name: 'фиолетовый', env: 'нейтральная (или близкая к ней)' },
+  blue:   { color: '#3b6fd1', name: 'синий',      env: 'щелочная' }
+};
+
+// Универсальная индикаторная бумага, pH 1–14
+const UNI_BASE = '#f2d53c';
+const UNI = ['#d7191c','#e8352a','#f0602b','#f58a2e','#f9b637','#f2d53c','#6dbe45',
+             '#2fa58c','#2c7bb6','#4f5bb0','#6a4aa5','#6b3e99','#5e3590','#522c80'];
+
+// Сок краснокочанной капусты, pH 1–14
+const CAB = ['#c8102e','#d81b3c','#e0457b','#e05a9a','#b65bae','#9a55b0','#7b4fa8',
+             '#3f6fc0','#2a8c9c','#2e9a86','#3baa5c','#5db84a','#a9c93a','#e3d33a'];
+
+// Группы цветов капустного индикатора (для режима «Проверь себя»)
+const CAB_GROUPS = [
+  { name: 'красный',            from: 1,  to: 2,  color: '#d81b3c' },
+  { name: 'розовый, малиновый', from: 3,  to: 4,  color: '#e05a9a' },
+  { name: 'розово-фиолетовый',  from: 5,  to: 6,  color: '#a958af' },
+  { name: 'фиолетовый',         from: 7,  to: 7,  color: '#7b4fa8' },
+  { name: 'синий',              from: 8,  to: 8,  color: '#3f6fc0' },
+  { name: 'сине-зелёный',       from: 9,  to: 10, color: '#2a8c9c' },
+  { name: 'зелёный',            from: 11, to: 12, color: '#3baa5c' },
+  { name: 'жёлтый',             from: 13, to: 14, color: '#d6c834' }
+];
+
+/* =========================================================
+   СОСТОЯНИЕ
+   ========================================================= */
+let state = [];
+let counters = { litmus: 0, uniBefore: 0, uniAfter: 0 };
+let activeTool = null;   // выбранный инструмент (режим «клик-клик»)
+let pending = null;      // полоска ждёт сравнения со шкалой
+
+function initState() {
+  state = SOLUTIONS.map(() => ({
+    busy: false, indicator: false,
+    litmus: null, phBefore: null, phAfter: null, chosenBefore: null, chosenAfter: null
+  }));
+  counters = { litmus: 0, uniBefore: 0, uniAfter: 0 };
+  pending = null;
+}
+
+/* =========================================================
+   ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const fmt = n => n.toFixed(1).replace('.', ',');
+const phIndex = ph => Math.min(14, Math.max(1, Math.round(ph)));
+
+function envByPh(ph) {
+  if (ph < 6) return 'кислая';
+  if (ph < 6.9) return 'слабокислая (почти нейтральная)';
+  if (ph <= 7.2) return 'нейтральная';
+  if (ph <= 8) return 'слабощелочная';
+  return 'щелочная';
+}
+
+let toastTimer;
+function toast(msg, ms = 3200) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+function openModal(id) { $(id).classList.add('show'); }
+function closeModal(id) { $(id).classList.remove('show'); }
+
+/* =========================================================
+   ОТРИСОВКА СТАКАНОВ
+   ========================================================= */
+function buildBench() {
+  const bench = $('bench');
+  bench.innerHTML = '';
+  SOLUTIONS.forEach((s, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'beaker-wrap';
+    wrap.innerHTML = `
+      <div class="beaker" data-index="${i}" title="${s.name}: исходный цвет — ${s.colorName}">
+        <div class="liquid ${s.ph >= 2.5 && s.colorName.includes('бесцвет') ? 'outline' : ''}" style="background-color:${s.color}"></div>
+      </div>
+      <div class="beaker-label">${s.name}</div>
+      <div class="beaker-state" id="st${i}">исходный раствор</div>
+      <div class="petri" id="petri${i}" title="Чашка Петри для использованных полосок"></div>`;
+    bench.appendChild(wrap);
+  });
+  // уксус и сода почти прозрачные — добавим контур жидкости
+  document.querySelectorAll('.beaker').forEach((b, i) => {
+    if (SOLUTIONS[i].color.endsWith('0.35)') || SOLUTIONS[i].color.endsWith('0.6)')) b.querySelector('.liquid').classList.add('outline');
+    b.addEventListener('click', () => { if (activeTool) applyTool(activeTool, i); });
+  });
+}
+
+function updateCounters() {
+  $('counters').textContent =
+    `Использовано полосок — лакмусовых: ${counters.litmus}, универсальных для исходных растворов: ${counters.uniBefore}, для новых растворов: ${counters.uniAfter}`;
+}
+
+/* =========================================================
+   ЖУРНАЛ
+   ========================================================= */
+function renderJournal() {
+  $('journalBody').innerHTML = SOLUTIONS.map((s, i) => {
+    const st = state[i];
+    const lit = st.litmus ? `<span class="dot" style="background:${LITMUS[st.litmus].color}"></span>${LITMUS[st.litmus].name}` : '—';
+    const before = st.phBefore !== null ? `${fmt(st.phBefore)} <small>(по шкале ≈ ${st.chosenBefore})</small>` : '—';
+    const colorAfter = st.indicator ? `<span class="dot" style="background:${s.after.color}"></span>${s.after.colorName}` : '—';
+    const after = st.phAfter !== null ? `${fmt(st.phAfter)} <small>(по шкале ≈ ${st.chosenAfter})</small>` : '—';
+    let env = '—';
+    if (st.phBefore !== null) env = envByPh(st.phBefore);
+    else if (st.litmus) env = LITMUS[st.litmus].env;
+    return `<tr>
+      <td><b>${s.name}</b></td>
+      <td><span class="dot" style="background:${s.color}"></span>${s.colorName}</td>
+      <td>${lit}</td>
+      <td class="${st.phBefore !== null ? 'ok' : ''}">${before}</td>
+      <td>${colorAfter}</td>
+      <td class="${st.phAfter !== null ? 'ok' : ''}">${after}</td>
+      <td>${env}</td>
+    </tr>`;
+  }).join('');
+}
+
+function updateBeakerState(i) {
+  const st = state[i];
+  $('st' + i).textContent = st.indicator ? 'смешан с индикатором' : 'исходный раствор';
+}
+
+/* =========================================================
+   ДЕЙСТВИЯ С ИНСТРУМЕНТАМИ
+   ========================================================= */
+function applyTool(tool, i) {
+  const st = state[i];
+  if (st.busy) { toast('Подождите, опыт с этим стаканом ещё идёт.'); return; }
+  if (pending) { toast('Сначала сравните цвет полоски со шкалой pH — нажмите на «Шкалу pH».'); return; }
+  if (tool === 'litmus') useLitmus(i);
+  else if (tool === 'universal') useUniversal(i);
+  else if (tool === 'pipette') usePipette(i);
+}
+
+// Лакмусовая бумага
+function useLitmus(i) {
+  const st = state[i], s = SOLUTIONS[i];
+  if (st.indicator) { toast('Лакмус используется для исходных растворов. Этот раствор уже смешан с индикатором.'); return; }
+  if (st.litmus) { toast('Лакмусом этот раствор уже проверен. Результат — в журнале.'); return; }
+  counters.litmus++; updateCounters();
+  dipStrip(i, LITMUS_BASE, LITMUS[s.litmus].color, () => {
+    st.litmus = s.litmus;
+    renderJournal();
+    toast(`${s.name}: лакмус стал ${LITMUS[s.litmus].name}м → среда ${LITMUS[s.litmus].env}.`);
+  });
+}
+
+// Универсальная индикаторная бумага
+function useUniversal(i) {
+  const st = state[i], s = SOLUTIONS[i];
+  const stage = st.indicator ? 'after' : 'before';
+  if (stage === 'before' && st.phBefore !== null) { toast('pH исходного раствора уже определён. Добавьте капустный индикатор, чтобы получить новый раствор.'); return; }
+  if (stage === 'after' && st.phAfter !== null) { toast('pH нового раствора уже определён.'); return; }
+  const ph = stage === 'before' ? s.ph : s.after.ph;
+  const color = UNI[phIndex(ph) - 1];
+  if (stage === 'before') counters.uniBefore++; else counters.uniAfter++;
+  updateCounters();
+  dipStrip(i, UNI_BASE, color, () => {
+    pending = { i, stage, ph, color };
+    toast('Полоска окрасилась. Сравните её цвет со шкалой pH.');
+    openScale(true);
+  });
+}
+
+// Пипетка с соком краснокочанной капусты
+function usePipette(i) {
+  const st = state[i];
+  if (st.indicator) { toast('Индикатор в этот стакан уже добавлен. Повторно добавлять не нужно.'); return; }
+  if ($('checkSelf').checked) openGuess(i);
+  else addIndicator(i, null);
+}
+
+/* =========================================================
+   АНИМАЦИИ
+   ========================================================= */
+function beakerEl(i) { return document.querySelector(`.beaker[data-index="${i}"]`); }
+
+// Погружение полоски: base — цвет сухой полоски, result — цвет после погружения
+function dipStrip(i, base, result, done) {
+  const st = state[i]; st.busy = true;
+  const b = beakerEl(i);
+  const strip = document.createElement('div');
+  strip.className = 'strip';
+  strip.innerHTML = `<div class="tip" style="background-color:${base}"></div>`;
+  b.appendChild(strip);
+  requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.add('down')));
+  setTimeout(() => { strip.querySelector('.tip').style.backgroundColor = result; }, 700);
+  setTimeout(() => strip.classList.remove('down'), 2300);
+  setTimeout(() => {
+    strip.remove();
+    const mini = document.createElement('div');
+    mini.className = 'mini-strip';
+    mini.innerHTML = `<b style="background:${result}"></b>`;
+    $('petri' + i).appendChild(mini);
+    st.busy = false;
+    done();
+  }, 3000);
+}
+
+// Добавление индикатора: капли, перемешивание, смена цвета
+function addIndicator(i, guessGroup) {
+  const st = state[i], s = SOLUTIONS[i];
+  st.busy = true;
+  const b = beakerEl(i);
+  const liquid = b.querySelector('.liquid');
+  const pip = document.createElement('div');
+  pip.className = 'pipette';
+  b.appendChild(pip);
+  for (let k = 0; k < 4; k++) {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'drop';
+      b.appendChild(d);
+      setTimeout(() => d.remove(), 600);
+    }, 250 + k * 330);
+  }
+  setTimeout(() => {
+    pip.remove();
+    liquid.classList.remove('outline');
+    liquid.style.backgroundColor = s.after.color;
+    liquid.classList.add('swirl');
+    for (let k = 0; k < 8; k++) {
+      setTimeout(() => {
+        const bub = document.createElement('div');
+        bub.className = 'bubble';
+        bub.style.left = (12 + Math.random() * 70) + 'px';
+        liquid.appendChild(bub);
+        setTimeout(() => bub.remove(), 1700);
+      }, k * 200);
+    }
+  }, 1700);
+  setTimeout(() => {
+    liquid.classList.remove('swirl');
+    st.indicator = true; st.busy = false;
+    updateBeakerState(i);
+    renderJournal();
+    let msg = `${s.name} + капустный индикатор → ${s.after.colorName}. Теперь определите pH нового раствора универсальной бумагой.`;
+    if (guessGroup !== null) {
+      const real = CAB_GROUPS.findIndex(g => phIndex(s.after.ph) >= g.from && phIndex(s.after.ph) <= g.to);
+      const diff = Math.abs(real - guessGroup);
+      const verdict = diff === 0 ? '✅ Верно!' : diff === 1 ? '🟡 Почти верно!' : '❌ Не совсем.';
+      msg = `${verdict} Ваш прогноз: ${CAB_GROUPS[guessGroup].name}. Результат: ${s.after.colorName}.`;
+    }
+    toast(msg, 5000);
+  }, 4300);
+}
+
+/* =========================================================
+   ШКАЛА pH
+   ========================================================= */
+let currentTab = 'uni';
+let pickMode = false;
+
+function buildScaleMini() {
+  $('scaleMini').innerHTML = UNI.map(c => `<span style="background:${c}"></span>`).join('');
+}
+
+function showTab(tab) {
+  if (pickMode && tab === 'cab') { toast('Сейчас сравните полоску с универсальной шкалой.'); }
+  currentTab = tab;
+  $('tabUni').classList.toggle('on', tab === 'uni');
+  $('tabCab').classList.toggle('on', tab === 'cab');
+  const colors = tab === 'uni' ? UNI : CAB;
+  const grid = $('scaleGrid');
+  grid.className = 'scale' + (pickMode && tab === 'uni' ? ' pick' : '');
+  grid.innerHTML = colors.map((c, k) => `<div class="cell" data-ph="${k + 1}" style="background:${c}">${k + 1}</div>`).join('');
+  grid.querySelectorAll('.cell').forEach(cell => cell.addEventListener('click', () => pickPh(+cell.dataset.ph)));
+  $('scaleLegend').innerHTML = tab === 'uni'
+    ? '<b>Универсальная бумага:</b> 1–2 красный, 3 красно-оранжевый, 4 оранжевый, 5 жёлто-оранжевый, 6 жёлтый, 7 зелёный, 8 сине-зелёный, 9 синий, 10 сине-фиолетовый, 11–14 фиолетовый.'
+    : '<b>Сок краснокочанной капусты:</b> 1–2 красный; 3–4 розовый/малиновый; 5–6 розово-фиолетовый; 7 фиолетовый; 8 синий; 9–10 сине-зелёный; 11–12 зелёный; 13–14 жёлто-зелёный/жёлтый. Цвет даёт пигмент антоциан, который меняет строение в зависимости от pH.';
+}
+
+function openScale(pick) {
+  pickMode = !!pick && !!pending;
+  if (pickMode) {
+    $('pickInfo').style.display = 'flex';
+    $('pickTip').style.background = pending.color;
+    const s = SOLUTIONS[pending.i];
+    $('pickText').innerHTML = `Полоска из стакана «${s.name}» (${pending.stage === 'before' ? 'исходный раствор' : 'новый раствор с индикатором'}).<br><b>Нажмите на клетку шкалы такого же цвета.</b>`;
+  } else {
+    $('pickInfo').style.display = 'none';
+  }
+  showTab('uni');
+  openModal('scaleModal');
+}
+
+function closeScale() {
+  closeModal('scaleModal');
+  if (pending) toast('Полоска ждёт сравнения. Нажмите на «Шкалу pH», когда будете готовы.');
+}
+
+function pickPh(chosen) {
+  if (!pickMode || currentTab !== 'uni' || !pending) return;
+  const real = phIndex(pending.ph);
+  if (Math.abs(chosen - real) <= 1) {
+    const st = state[pending.i], s = SOLUTIONS[pending.i];
+    if (pending.stage === 'before') { st.phBefore = pending.ph; st.chosenBefore = chosen; }
+    else { st.phAfter = pending.ph; st.chosenAfter = chosen; }
+    toast(`Верно! ${s.name}: pH ≈ ${fmt(pending.ph)} — среда ${envByPh(pending.ph)}.`, 4000);
+    pending = null; pickMode = false;
+    closeModal('scaleModal');
+    renderJournal();
+  } else {
+    toast('Цвета не совпадают. Сравни ещё раз!');
+  }
+}
+
+/* =========================================================
+   РЕЖИМ «ПРОВЕРЬ СЕБЯ»
+   ========================================================= */
+let guessFor = null;
+function openGuess(i) {
+  guessFor = i;
+  $('guessText').textContent = `Какого цвета станет «${SOLUTIONS[i].name}» после добавления сока краснокочанной капусты?`;
+  $('palette').innerHTML = CAB_GROUPS.map((g, k) =>
+    `<button style="background:${g.color}" data-k="${k}">${g.name}</button>`).join('');
+  $('palette').querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+    closeModal('guessModal');
+    addIndicator(guessFor, +btn.dataset.k);
+  }));
+  openModal('guessModal');
+}
+
+/* =========================================================
+   ПЕРЕТАСКИВАНИЕ И ВЫБОР ИНСТРУМЕНТОВ
+   ========================================================= */
+const TOOL_NAMES = { litmus: '🟪 Лакмусовая полоска', universal: '🟨 Универсальная полоска', pipette: '💧 Пипетка с индикатором' };
+
+function setActive(tool) {
+  activeTool = tool;
+  document.querySelectorAll('.tool').forEach(t => t.classList.toggle('active', t.dataset.tool === tool));
+  document.querySelectorAll('.beaker').forEach(b => b.classList.toggle('target', !!tool));
+  $('hintLine').textContent = tool
+    ? `Выбрано: ${TOOL_NAMES[tool]}. Нажмите на стакан. (Повторное нажатие на инструмент — отмена.)`
+    : 'Перетащите инструмент на стакан или нажмите на инструмент, а потом на стакан.';
+}
+
+document.querySelectorAll('.tool').forEach(tool => {
+  let start = null, dragging = false;
+  const name = tool.dataset.tool;
+
+  tool.addEventListener('pointerdown', e => {
+    start = { x: e.clientX, y: e.clientY };
+    dragging = false;
+    tool.setPointerCapture(e.pointerId);
+  });
+
+  tool.addEventListener('pointermove', e => {
+    if (!start || name === 'scale') return;
+    if (!dragging && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+      dragging = true;
+      const g = $('ghost');
+      g.textContent = TOOL_NAMES[name];
+      g.style.display = 'block';
+    }
+    if (dragging) {
+      const g = $('ghost');
+      g.style.left = e.clientX + 'px';
+      g.style.top = e.clientY + 'px';
+      document.querySelectorAll('.beaker').forEach(b => b.classList.remove('hover'));
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const b = under && under.closest('.beaker');
+      if (b) b.classList.add('hover');
+    }
+  });
+
+  tool.addEventListener('pointerup', e => {
+    if (!start) return;
+    start = null;
+    if (name === 'scale') { openScale(!!pending); return; }
+    if (dragging) {
+      dragging = false;
+      $('ghost').style.display = 'none';
+      document.querySelectorAll('.beaker').forEach(b => b.classList.remove('hover'));
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const b = under && under.closest('.beaker');
+      if (b) { setActive(null); applyTool(name, +b.dataset.index); }
+      else toast('Отпустите инструмент над стаканом.');
+    } else {
+      setActive(activeTool === name ? null : name);
+    }
+  });
+
+  tool.addEventListener('pointercancel', () => {
+    start = null; dragging = false; $('ghost').style.display = 'none';
+  });
+});
+
+/* =========================================================
+   КНОПКИ ВЕРХНЕЙ ПАНЕЛИ
+   ========================================================= */
+$('btnHint').onclick = () => {
+  $('infoContent').innerHTML = `
+    <h2>Как проводить опыт</h2>
+    <ol>
+      <li>Опустите <b>лакмусовую полоску</b> в каждый стакан: красный цвет — кислая среда, фиолетовый — нейтральная, синий — щелочная.</li>
+      <li>Опустите <b>универсальную полоску</b> в стакан, затем нажмите на <b>«Шкалу pH»</b> и выберите клетку того же цвета — так определяется число pH.</li>
+      <li>Пипеткой добавьте <b>сок краснокочанной капусты</b>. Посмотрите, как изменится цвет раствора.</li>
+      <li>Возьмите <b>новую универсальную полоску</b> и определите pH нового раствора по шкале.</li>
+      <li>Сравните цвета со второй вкладкой шкалы — «Капустный индикатор».</li>
+      <li>Нажмите <b>«Вывод»</b>, когда журнал заполнен.</li>
+    </ol>
+    <p>Инструменты можно перетаскивать на стаканы или выбирать нажатием (сначала инструмент, потом стакан). Режим «Проверь себя» попросит угадать цвет до смешивания.</p>`;
+  openModal('infoModal');
+};
+
+$('btnConclusion').onclick = () => {
+  const done = SOLUTIONS.map((s, i) => ({ s, st: state[i] })).filter(x => x.st.phBefore !== null);
+  let html = '<h2>Вывод</h2>';
+  if (!done.length) {
+    html += '<p>Сначала определите pH хотя бы одного раствора с помощью универсальной бумаги.</p>';
+  } else {
+    const groups = { 'кислые': [], 'почти нейтральные и нейтральные': [], 'щелочные': [] };
+    done.forEach(({ s, st }) => {
+      const k = st.phBefore < 6 ? 'кислые' : st.phBefore <= 7.2 ? 'почти нейтральные и нейтральные' : 'щелочные';
+      groups[k].push(`${s.name} (pH ≈ ${fmt(st.phBefore)}${st.indicator ? ', с капустой — ' + s.after.colorName : ''})`);
+    });
+    html += '<ul>' + Object.entries(groups).filter(([, v]) => v.length)
+      .map(([k, v]) => `<li><b>${k[0].toUpperCase() + k.slice(1)}:</b> ${v.join('; ')}.</li>`).join('') + '</ul>';
+    if (done.length < SOLUTIONS.length) html += `<p><i>Проверено ${done.length} из ${SOLUTIONS.length} растворов.</i></p>`;
+  }
+  html += `<p>Сок краснокочанной капусты — <b>природный индикатор</b>. Он содержит пигменты <b>антоцианы</b>, которые меняют цвет в зависимости от pH: в кислой среде — красный и розовый, в нейтральной — фиолетовый, в щелочной — синий и зелёный.</p>
+    <p>Сам индикатор почти нейтральный, поэтому pH раствора после смешивания почти не меняется, а цвет меняется сильно.</p>`;
+  $('infoContent').innerHTML = html;
+  openModal('infoModal');
+};
+
+$('btnDownload').onclick = () => {
+  const head = ['Раствор', 'Цвет до опыта', 'Лакмус', 'pH до', 'Цвет после индикатора', 'pH после', 'Среда'];
+  const rows = SOLUTIONS.map((s, i) => {
+    const st = state[i];
+    return [
+      s.name, s.colorName,
+      st.litmus ? LITMUS[st.litmus].name : '—',
+      st.phBefore !== null ? fmt(st.phBefore) : '—',
+      st.indicator ? s.after.colorName : '—',
+      st.phAfter !== null ? fmt(st.phAfter) : '—',
+      st.phBefore !== null ? envByPh(st.phBefore) : (st.litmus ? LITMUS[st.litmus].env : '—')
+    ];
+  });
+  const text = 'ЛАБОРАТОРНЫЙ ЖУРНАЛ\nОпределение кислотности продуктов\nДата: ' + new Date().toLocaleDateString('ru-RU') + '\n\n'
+    + [head, ...rows].map(r => r.join(' | ')).join('\n') + '\n';
+  const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Лабораторный журнал.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+$('btnReset').onclick = () => {
+  initState(); setActive(null); buildBench(); renderJournal(); updateCounters();
+  toast('Опыт сброшен. Все стаканы в исходном состоянии.');
+};
+
+// Закрытие окон по клику на фон
+document.querySelectorAll('.modal-bg').forEach(bg => bg.addEventListener('click', e => {
+  if (e.target !== bg || bg.id === 'safetyModal') return;
+  if (bg.id === 'scaleModal') closeScale(); else closeModal(bg.id);
+}));
+
+/* ===== Запуск ===== */
+initState();
+buildBench();
+buildScaleMini();
+renderJournal();
+updateCounters();
+</script>
+</body>
+</html>
